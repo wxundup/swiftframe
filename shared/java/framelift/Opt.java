@@ -12,10 +12,10 @@ import net.fabricmc.loader.api.FabricLoader;
 
 /** One switch per optimization. All of them can be flipped while the game runs. */
 public enum Opt {
-	FLIP_PRESENT("Fast frame presentation", "Shows frames through a DXGI flip swapchain on its own thread instead of SwapBuffers. Windows only."),
 	TERRAIN_INDIRECT("GPU terrain draw lists", "Keeps Sodium's terrain draw lists on the GPU and draws them with indirect calls."),
 	SHARED_FENCES("Shared frame fence", "Uses one GPU fence per frame for all ring buffers instead of one per buffer."),
-	STREAM_VERTICES("Streamed vertices", "Writes entity, item and effect vertices into a mapped ring buffer instead of a buffer the GPU is still reading.");
+	STREAM_VERTICES("Streamed vertices", "Writes entity, item and effect vertices into a mapped ring buffer instead of a buffer the GPU is still reading."),
+	SKIP_EMPTY_BLOCKS("Skip empty block pass", "Skips preparing the moving-block renderer in frames where no block moves.");
 
 	public final String title, about;
 	/** Read on the render thread many times per frame, so it is a plain field. */

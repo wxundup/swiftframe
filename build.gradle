@@ -7,7 +7,7 @@ subprojects {
 	def named = project.java_version.toInteger() >= 25
 	apply plugin: named ? 'net.fabricmc.fabric-loom' : 'net.fabricmc.fabric-loom-remap'
 	version = "${mod_version}+mc${project.name}"
-	base { archivesName = 'framelift' }
+	base { archivesName = project.hasProperty('measuring') ? 'framelift-measuring' : 'framelift' }
 	repositories {
 		exclusiveContent {
 			forRepository { maven { name = 'Modrinth'; url = 'https://api.modrinth.com/maven' } }
@@ -21,7 +21,9 @@ subprojects {
 		add(named ? 'compileOnly' : 'modCompileOnly', "maven.modrinth:sodium:${sodium_version}")
 	}
 	// The jar is the shared code plus the parts that fit this Minecraft version.
-	def parts = project.parts.split(',').toList()
+	// Everything that measures, and hooks the mouse, the window or the settings for it, needs -Pmeasuring and is never released.
+	def measuring = project.hasProperty('measuring')
+	def parts = project.parts.split(',').toList().findAll { measuring || !(it.startsWith('measure') || it == 'bench') }
 	sourceSets.main.java.srcDirs = [rootProject.file('shared/java')] + parts.collect { rootProject.file("parts/$it/java") }
 	sourceSets.main.resources.srcDirs = [rootProject.file('shared/resources'), layout.buildDirectory.dir('mixins')]
 	// Sodium may be missing or change, and then only its own hooks are left out.

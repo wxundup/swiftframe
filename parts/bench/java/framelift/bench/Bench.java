@@ -33,7 +33,6 @@ import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.opengl.GL11C;
 import framelift.Opt;
-import framelift.present.Frames;
 import framelift.Framelift;
 
 /**
@@ -46,7 +45,7 @@ public final class Bench {
 	/** What -Dframelift.bench=full runs, in about four minutes. */
 	private static final String FULL = "warm:off:3;field:off:1:shot;field:all:1:shot;path:off:1:shot;path:all:1:shot;busy:off:1:shot;busy:all:1:shot;"
 		+ "field:off:8;field:all:8;field:off:8;field:all:8;busy:off:6;busy:all:6;busy:off:6;busy:all:6;path:off:8;path:all:8;"
-		+ "field:all-terrain_indirect|all:8;field:all-shared_fences|all:8;busy:all-stream_vertices|all:8;busy:all-terrain_indirect|all:8;busy:all-shared_fences|all:8;field:all-flip_present:6;field:all:6;"
+		+ "field:all-terrain_indirect|all:8;field:all-shared_fences|all:8;busy:all-stream_vertices|all:8;busy:all-terrain_indirect|all:8;busy:all-shared_fences|all:8;"
 		+ "field:off:5:noswap;field:all:5:noswap;field:off:5:prof;field:all:5:prof";
 	public static final boolean UNATTENDED = PLAN != null;
 	public static boolean active = UNATTENDED;

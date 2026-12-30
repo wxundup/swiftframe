@@ -11,4 +11,5 @@ pluginManagement {
 }
 rootProject.name = 'framelift'
 // One jar per renderer generation. The folder name is the Minecraft version it is built against.
-file('versions').eachDir { include it.name; project(":${it.name}").projectDir = it }
+// The other folders in versions are not built: nothing that is left of Framelift made those versions faster.
+['1.21.8', '1.21.10', '1.21.11', '26.1'].each { include it; project(":$it").projectDir = file("versions/$it") }

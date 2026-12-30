@@ -1,73 +1,67 @@
 # Framelift
 
-Framelift is a client-side Fabric mod that raises the frame rate of Minecraft Java Edition on Windows without changing the picture. On the test PC, standing still in a field at 2560x1440 with Sodium went from 1,079 to 2,232 FPS.
+Framelift is a client-side Fabric mod that raises the frame rate of Minecraft Java Edition without changing the picture. In a real 36-mod PvP pack for Minecraft 26.1 with Sodium, standing still in a field went from 1,256 to 1,829 FPS on the test PC.
 
-It works next to [Sodium](https://modrinth.com/mod/sodium) and does not replace it. Sodium makes drawing the world cheap. Framelift removes the waiting that is left after that, mostly in the step where a finished frame is handed to Windows.
+It works next to [Sodium](https://modrinth.com/mod/sodium) and does not replace it. It only changes how draw calls reach the graphics card. It does not touch the window, the mouse, the keyboard, game logic or networking.
 
 **Framelift is vibe coded.** An AI model (Claude) wrote all of the code, the tests, the icon and this page. It was measured and checked as described below, on one PC. Read the source if that matters to you, and keep a backup of your settings as with any new mod.
 
 | Without Framelift | With Framelift |
 |---|---|
-| ![A field at noon, the FPS counter shows 943 FPS](docs/before.png) | ![The same field with the same picture, the FPS counter shows 2,027 FPS](docs/after.png) |
+| ![A field at noon, the FPS counter shows 1,319 FPS](docs/before.png) | ![The same field with the same picture, the FPS counter shows 1,853 FPS](docs/after.png) |
 
-Both pictures come from the same run of Minecraft 26.1.1 with Sodium 0.8.9 at 1920x1080, a few seconds apart, so the clouds have moved a little. The counter is the one from Sodium Extra.
+Both pictures come from the same run of that pack at 1920x1080, a few seconds apart, so the clouds have moved a little. The counter is the one from Sodium Extra.
+
+## Changed in 1.1.0
+
+Version 1.0.0 showed frames through a second window on top of the game (`flip_present`). Together with StableFPS, which reads the mouse on its own thread, that broke mouse movement. The whole feature is gone, and so is every other hook outside rendering. **If you have 1.0.0, replace it.**
+
+Averages are lower than in 1.0.0 because of that, but the slowest frames are now faster than without the mod, where 1.0.0 made them slightly slower.
 
 ## Measured gains
 
-Minecraft 26.1.1, Sodium 0.8.9, 2560x1440, render distance 10, V-Sync off, Ryzen 7 9800X3D, RTX 5070 Ti, Windows 11.
+Minecraft 26.1 with Sodium 0.8.9, Sodium Extra, ImmediatelyFast, Lithium, Entity Culling, StableFPS, Fabric API and about 30 other mods, 1920x1080, render distance 10, V-Sync off, Ryzen 7 9800X3D, RTX 5070 Ti, Windows 11.
 
-| Scene | Sodium alone | With Framelift | 1% low | 0.1% low |
+| Scene | Off | On | 1% low | 0.1% low |
 |---|---|---|---|---|
-| Standing in a field at night | 1,079 FPS | 2,232 FPS | 561 to 486 | 368 to 330 |
-| Moving along a fixed path | 1,006 FPS | 2,067 FPS | 482 to 466 | 358 to 334 |
-| 64 mobs and 24 dropped items in view | 769 FPS | 1,676 FPS | 442 to 420 | 286 to 305 |
+| Standing in a field at night | 1,256 FPS | 1,829 FPS | 675 to 908 | 397 to 426 |
+| Moving along a fixed path | 1,218 FPS | 1,706 FPS | 635 to 890 | 344 to 444 |
+| 64 mobs and 24 dropped items in view | 914 FPS | 1,617 FPS | 463 to 786 | 202 to 425 |
 
-The average roughly doubles. The slowest 1% of frames do not get faster, and in the still scene they take about 0.3 ms longer.
-
-In all three scenes, 0 of 3,686,400 pixels differ between Framelift on and off.
+In all three scenes, 0 of 2,073,600 pixels differ between Framelift on and off.
 
 ### What each switch adds
 
-Each row is one switch turned off while the others stay on.
+Each row is one switch turned off while the others stay on, in the same pack.
 
 | Switch | What it does | Field | Mobs and items |
 |---|---|---|---|
-| `flip_present` | Shows frames through a DXGI flip swapchain on a second thread instead of `SwapBuffers` | 0.275 ms per frame, 1,383 to 2,232 FPS | not measured separately |
-| `terrain_indirect` | Keeps Sodium's terrain draw lists on the GPU and draws them with indirect calls | 0.099 ± 0.010 ms | 0.282 ± 0.015 ms |
-| `shared_fences` | Uses one GPU fence per frame instead of one per buffer | 0.060 ± 0.005 ms | 0.070 ± 0.012 ms |
-| `stream_vertices` | Writes entity, item and effect vertices into a mapped ring buffer | no entities in view | 0.046 ± 0.020 ms |
+| `terrain_indirect` | Keeps Sodium's terrain draw lists on the GPU and draws them with indirect calls | 0.235 ± 0.008 ms | 0.409 ± 0.011 ms |
+| `shared_fences` | Uses one GPU fence per frame instead of one per buffer | 0.053 ± 0.002 ms | 0.088 ± 0.015 ms |
+| `stream_vertices` | Writes entity, item and effect vertices into a mapped ring buffer | 0.013 ± 0.019 ms (noise) | 0.242 ± 0.006 ms |
+| `skip_empty_blocks` | Skips preparing the moving-block renderer when no block moves | no FPS change here, but 0.05 ms less processor time and 264 to 102 KB less garbage per frame | no FPS change here, 573 to 248 KB less garbage per frame |
 
-Three more ideas gave no measurable gain and were removed: reusing interface vertices, streaming rain, and skipping the setup for moving blocks.
+### Remove Nvidium
+
+With Nvidium 0.4.3-beta13 in the same pack, the field reaches 1,526 FPS with Framelift. Without Nvidium it reaches 1,829. Nvidium asks the driver every frame whether its uploads are done, which took about 17% of the render thread, and it replaces the terrain drawing that `terrain_indirect` speeds up.
 
 ## Supported versions
 
-Every version below was started and played in with a short automatic check: Framelift off and on in turn at 1920x1080, render distance 10, with the Sodium version that fits.
+Each version was started with a short automatic check: off and on in turn at 1920x1080, render distance 10, only Sodium installed.
 
-| Minecraft | Jar | Off | On | Gain |
-|---|---|---|---|---|
-| 1.21 | `framelift-1.0.0+mc1.21.1.jar` | 1,098 FPS | 1,635 FPS | 1.49x |
-| 1.21.1 | `framelift-1.0.0+mc1.21.1.jar` | 1,111 FPS | 1,925 FPS | 1.73x |
-| 1.21.2 | `framelift-1.0.0+mc1.21.4.jar` | 1,135 FPS | 1,857 FPS | 1.64x |
-| 1.21.3 | `framelift-1.0.0+mc1.21.4.jar` | 1,135 FPS | 1,870 FPS | 1.65x |
-| 1.21.4 | `framelift-1.0.0+mc1.21.4.jar` | 1,136 FPS | 1,900 FPS | 1.67x |
-| 1.21.5 | `framelift-1.0.0+mc1.21.5.jar` | 1,044 FPS | 1,665 FPS | 1.59x |
-| 1.21.6 | `framelift-1.0.0+mc1.21.8.jar` | 1,086 FPS | 1,905 FPS | 1.75x |
-| 1.21.7 | `framelift-1.0.0+mc1.21.8.jar` | 1,089 FPS | 1,907 FPS | 1.75x |
-| 1.21.8 | `framelift-1.0.0+mc1.21.8.jar` | 1,071 FPS | 1,973 FPS | 1.84x |
-| 1.21.9 | `framelift-1.0.0+mc1.21.10.jar` | 1,083 FPS | 1,980 FPS | 1.83x |
-| 1.21.10 | `framelift-1.0.0+mc1.21.10.jar` | 1,073 FPS | 1,960 FPS | 1.83x |
-| 1.21.11 | `framelift-1.0.0+mc1.21.11.jar` | 1,065 FPS | 1,904 FPS | 1.79x |
-| 26.1 | `framelift-1.0.0+mc26.1.jar` | 932 FPS | 2,030 FPS | 2.18x |
-| 26.1.1 | `framelift-1.0.0+mc26.1.jar` | 940 FPS | 2,030 FPS | 2.16x |
-| 26.1.2 | `framelift-1.0.0+mc26.1.jar` | 1,070 FPS | 1,917 FPS | 1.79x |
-| 26.2 | `framelift-1.0.0+mc26.2.jar` | 1,097 FPS | 1,763 FPS | 1.61x |
-| 26.3 | `framelift-1.0.0+mc26.3.jar` | 1,099 FPS | 1,668 FPS | 1.52x |
-| 26.4 | `framelift-1.0.0+mc26.4.jar` | 1,060 FPS | 1,581 FPS | 1.49x |
-| 26.4.1 | `framelift-1.0.0+mc26.4.jar` | 1,077 FPS | 1,566 FPS | 1.45x |
+| Minecraft | Jar | Sodium | Off | On | Gain |
+|---|---|---|---|---|---|
+| 1.21.6 | `framelift-1.1.0+mc1.21.8.jar` | 0.7.3 | 1,421 FPS | 1,491 FPS | 1.05x |
+| 1.21.7 | `framelift-1.1.0+mc1.21.8.jar` | 0.7.3 | 1,455 FPS | 1,516 FPS | 1.04x |
+| 1.21.8 | `framelift-1.1.0+mc1.21.8.jar` | 0.7.3 | 1,464 FPS | 1,512 FPS | 1.03x |
+| 1.21.9 | `framelift-1.1.0+mc1.21.10.jar` | 0.7.3 | 1,488 FPS | 1,551 FPS | 1.04x |
+| 1.21.10 | `framelift-1.1.0+mc1.21.10.jar` | 0.7.3 | 1,492 FPS | 1,522 FPS | 1.02x |
+| 1.21.11 | `framelift-1.1.0+mc1.21.11.jar` | 0.8.15 | 1,447 FPS | 1,546 FPS | 1.07x |
+| 26.1 | `framelift-1.1.0+mc26.1.jar` | 0.8.9 | 1,193 FPS | 1,586 FPS | 1.33x |
+| 26.1.1 | `framelift-1.1.0+mc26.1.jar` | 0.8.9 | 1,188 FPS | 1,582 FPS | 1.33x |
+| 26.1.2 | `framelift-1.1.0+mc26.1.jar` | 0.9.4 | 1,396 FPS | 1,516 FPS | 1.09x |
 
-The rows for 26.2 and newer were measured with the graphics API set to OpenGL. Without Sodium, 26.1.1 went from 933 to 1,371 FPS. With Sodium, Sodium Extra 0.8.7 and Nvidium 0.4.3-beta13 together, it went from 995 to 1,827 FPS.
-
-**On Minecraft 26.3 and newer, use Vulkan instead.** The game has its own Vulkan renderer since 26.2, and Framelift only works on OpenGL. With Sodium alone, Vulkan reached 1,777 FPS on 26.2, 1,921 on 26.3 and 1,906 on 26.4.1. That is as fast as OpenGL with Framelift on 26.2, and faster on 26.3 and newer. Minecraft 26.4 picks Vulkan by itself, and Framelift then does nothing.
+There is no jar for 1.21 to 1.21.5 or for 26.2 and newer. Without the removed feature, Framelift made those versions no faster, and some of them up to 18% slower. On 26.2 and newer, use Sodium with the game's own Vulkan renderer, which reached 1,777 to 1,921 FPS in earlier tests on the same PC.
 
 ## Install
 
@@ -76,7 +70,7 @@ The rows for 26.2 and newer were measured with the graphics API set to OpenGL. W
 3. Put it into the `mods` folder, next to Sodium. Fabric API is not needed.
 4. In the video settings, turn V-Sync off and set the maximum frame rate to unlimited.
 
-On 1.21.2 and newer, if the frame rate drops to 30 after a minute without input, set **Reduce FPS when** to **Minimized**. That limit is part of Minecraft, not of Framelift.
+If the frame rate drops to 30 after a minute without input, set **Reduce FPS when** to **Minimized**. That limit is part of Minecraft, not of Framelift.
 
 ## Settings
 
@@ -85,24 +79,15 @@ With Sodium 0.8 or newer, the switches are on the Framelift page in Sodium's vid
 ## When it helps and when it does not
 
 - The gain is largest when the graphics card is waiting for the processor. If your card is already fully busy, the gain is small.
-- `flip_present` needs 64-bit Windows and a graphics driver that can share textures between OpenGL and Direct3D 11. Without that, the game shows frames the normal way. The log says which one is used.
+- On a laptop with two graphics chips, first check that the game uses the fast one. Press F3 and look for its name on the right. If it says Intel or AMD Radeon Graphics, set your launcher's `javaw.exe` to high performance in the Windows graphics settings.
 - `terrain_indirect` needs Sodium.
-- Framelift was tested on an NVIDIA card only. AMD, Intel, Linux and macOS are untested.
-- No laptop has been measured yet.
+- Framelift was tested on an NVIDIA desktop card only. AMD, Intel, Linux and macOS are untested, and there is no laptop measurement of 1.1.0 yet.
 
-Framelift does not lower the resolution or the render distance, does not upscale, does not generate or repeat frames, and does not remove effects. It does not touch game logic, input or networking.
+Framelift does not lower the resolution or the render distance, does not upscale, does not generate or repeat frames, and does not remove effects. It does not touch game logic, input, the window or networking.
 
 ## Measure it on your PC
 
-The jar for Minecraft 26.1 contains the benchmark behind the first two tables. Add this to the JVM arguments of your launcher and start the game:
-
-```
--Dframelift.bench=full
-```
-
-The game makes its own world, runs for about five minutes and closes. The report and the comparison pictures are in the `framelift-bench` folder inside the game folder. Do not use the PC while it runs, and remove the argument afterwards.
-
-In every other version, `-Dframelift.smoke=5` runs the short check in the next world you open. It writes `framelift-smoke.txt` and closes the game.
+The released jars contain no measuring code. Build a measuring jar with `./gradlew build -Pmeasuring`, use it instead of the released one, and add `-Dframelift.smoke=5` to the JVM arguments of your launcher. The next world you open is measured for a minute, then the game writes `framelift-smoke.txt` with the graphics card, FPS, rendering time and GPU time, and closes. On 26.1, `-Dframelift.bench=full` runs the longer benchmark in a world of its own. Do not use the PC while it runs.
 
 ## Build
 
@@ -112,7 +97,7 @@ You need JDK 25.
 ./gradlew build
 ```
 
-The jars are in `versions/<version>/build/libs`. `shared` holds the code that every version uses, `parts` holds the hooks that only fit some versions, and `versions/<version>/gradle.properties` lists the parts for each jar. `tools/launch.py` starts a real copy of the game with the built jar.
+The jars are in `versions/<version>/build/libs`. `shared` holds the code that every version uses, `parts` holds the hooks that only fit some versions, and `versions/<version>/gradle.properties` lists the parts for each jar. `tools/launch.py` starts a real copy of the game with the measuring jar.
 
 ## License
 

@@ -1,6 +1,7 @@
-"""Starts a real Minecraft release with Fabric, the built Framelift jar and other mods, and measures it.
+"""Starts a real Minecraft release with Fabric, the measuring build of Framelift and other mods, and measures it.
+Build that jar first with: gradlew build -Pmeasuring
 
-    python tools/launch.py 1.21.4 --mods sodium.jar           short check: off and on in turn, then a pixel comparison
+    python tools/launch.py 1.21.11 --mods sodium.jar           short check: off and on in turn, then a pixel comparison
     python tools/launch.py 26.1.1 --mods sodium.jar --bench full     the full benchmark (Minecraft 26.1 only)
 
 Game files are downloaded from Mojang and Fabric into run/games. The short check needs a world in run/world, which the
@@ -13,9 +14,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 GAMES = ROOT / "run" / "games"
 ASSETS = pathlib.Path.home() / ".gradle/caches/fabric-loom/assets"
 ZULU = pathlib.Path("C:/Program Files/Zulu")
-JARS = {"1.21": "1.21.1", "1.21.1": "1.21.1", "1.21.2": "1.21.4", "1.21.3": "1.21.4", "1.21.4": "1.21.4", "1.21.5": "1.21.5",
-        "1.21.6": "1.21.8", "1.21.7": "1.21.8", "1.21.8": "1.21.8", "1.21.9": "1.21.10", "1.21.10": "1.21.10", "1.21.11": "1.21.11",
-        "26.1": "26.1", "26.1.1": "26.1", "26.1.2": "26.1", "26.2": "26.2", "26.3": "26.3", "26.4": "26.4", "26.4.1": "26.4"}
+JARS = {"1.21.6": "1.21.8", "1.21.7": "1.21.8", "1.21.8": "1.21.8", "1.21.9": "1.21.10", "1.21.10": "1.21.10", "1.21.11": "1.21.11",
+        "26.1": "26.1", "26.1.1": "26.1", "26.1.2": "26.1"}
 
 
 def get(url):
@@ -123,6 +123,7 @@ def main():
     a.add_argument("version"); a.add_argument("--mods", nargs="*", default=[]); a.add_argument("--smoke", type=float, default=3)
     a.add_argument("--prop", action="append", default=[]); a.add_argument("--size", default="1920x1080"); a.add_argument("--loader", default="0.20.1")
     a.add_argument("--option", action="append", default=[]); a.add_argument("--limit", type=int); a.add_argument("--prepare", action="store_true"); a.add_argument("--pos", default="-1920,91"); a.add_argument("--bench"); a.add_argument("--without", action="store_true")
+    a.add_argument("--pack", type=pathlib.Path, help="unpacked modpack with mods and config folders"); a.add_argument("--jvm", action="append", default=[])
     o = a.parse_args()
     o.limit = o.limit or (600 if o.bench else 70)
     info, main_class, paths, index = install(o.version, o.loader)
@@ -133,10 +134,15 @@ def main():
     mods = game / "mods"
     shutil.rmtree(mods, ignore_errors=True); mods.mkdir(parents=True)
     if not o.without:
-        built = sorted((ROOT / "versions" / JARS[o.version] / "build/libs").glob("framelift-*.jar"))
+        built = sorted((ROOT / "versions" / JARS[o.version] / "build/libs").glob("framelift-measuring-*.jar"))
         shutil.copy(next(j for j in built if "sources" not in j.name), mods)
     for m in o.mods:
         shutil.copy(m, mods)
+    shutil.rmtree(game / "config", ignore_errors=True)
+    if o.pack:
+        for folder in ("mods", "config", "resourcepacks"):
+            if (o.pack / folder).is_dir():
+                shutil.copytree(o.pack / folder, game / folder, dirs_exist_ok=True)
     save = game / "saves" / "framelift"
     shutil.rmtree(save, ignore_errors=True); shutil.copytree(save_from, save)
     with zipfile.ZipFile(GAMES / f"{o.version}.jar") as z:
@@ -158,7 +164,7 @@ def main():
     w, h = o.size.split("x")
     props = [f"-D{p}" for p in o.prop] + ([f"-Dframelift.smoke={o.smoke}"] if o.smoke else [])
     natives = [f"-Djava.library.path={game / 'natives'}", f"-Dorg.lwjgl.system.SharedLibraryExtractPath={game / 'natives'}"]
-    command = [str(ZULU / f"zulu-{java}" / "bin/java.exe"), "-Xmx4G", *(["--enable-native-access=ALL-UNNAMED", "--sun-misc-unsafe-memory-access=allow"] if java > 21 else []),
+    command = [str(ZULU / f"zulu-{java}" / "bin/java.exe"), "-Xmx4G", *o.jvm, *(["--enable-native-access=ALL-UNNAMED", "--sun-misc-unsafe-memory-access=allow"] if java > 21 else []),
                *natives, *props, f"-Dfabric.gameJarPath={GAMES / (o.version + '.jar')}", "-cp", ";".join(map(str, [*paths, GAMES / f"{o.version}.jar"])), main_class,
                "--username", "Bench", "--uuid", "0" * 32, "--accessToken", "0", "--version", o.version, "--gameDir", str(game), "--assetsDir", str(ASSETS), "--assetIndex", index,
                "--width", w, "--height", h, *([] if o.bench else ["--quickPlaySingleplayer", "framelift"])]
