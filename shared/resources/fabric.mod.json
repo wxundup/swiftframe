@@ -1,0 +1,28 @@
+{
+	"schemaVersion": 1,
+	"id": "framelift",
+	"version": "${version}",
+	"name": "Framelift",
+	"description": "More FPS with the same picture. Shows frames through a faster Windows path and takes needless waiting off the render thread.",
+	"authors": ["wxund"],
+	"contact": {
+		"homepage": "https://github.com/wxundup/framelift",
+		"sources": "https://github.com/wxundup/framelift",
+		"issues": "https://github.com/wxundup/framelift/issues"
+	},
+	"license": "MIT",
+	"icon": "assets/framelift/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"client": ["framelift.Framelift"]${page}
+	},
+	"mixins": ${mixins},
+	"depends": {
+		"fabricloader": ">=0.16.0",
+		"minecraft": "${minecraft}",
+		"java": ">=${java}"
+	},
+	"suggests": {
+		"sodium": "*"
+	}
+}

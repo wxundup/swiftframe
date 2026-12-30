@@ -1,0 +1,62 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' apply false
+	id 'net.fabricmc.fabric-loom-remap' apply false
+}
+subprojects {
+	// Minecraft is no longer obfuscated from 26.1 on.
+	def named = project.java_version.toInteger() >= 25
+	apply plugin: named ? 'net.fabricmc.fabric-loom' : 'net.fabricmc.fabric-loom-remap'
+	version = "${mod_version}+mc${project.name}"
+	base { archivesName = 'framelift' }
+	repositories {
+		exclusiveContent {
+			forRepository { maven { name = 'Modrinth'; url = 'https://api.modrinth.com/maven' } }
+			filter { includeGroup 'maven.modrinth' }
+		}
+	}
+	dependencies {
+		minecraft "com.mojang:minecraft:${minecraft_version}"
+		if (!named) mappings loom.officialMojangMappings()
+		add(named ? 'implementation' : 'modImplementation', "net.fabricmc:fabric-loader:${loader_version}")
+		add(named ? 'compileOnly' : 'modCompileOnly', "maven.modrinth:sodium:${sodium_version}")
+	}
+	// The jar is the shared code plus the parts that fit this Minecraft version.
+	def parts = project.parts.split(',').toList()
+	sourceSets.main.java.srcDirs = [rootProject.file('shared/java')] + parts.collect { rootProject.file("parts/$it/java") }
+	sourceSets.main.resources.srcDirs = [rootProject.file('shared/resources'), layout.buildDirectory.dir('mixins')]
+	// Sodium may be missing or change, and then only its own hooks are left out.
+	def mixins = tasks.register('mixins') {
+		def out = layout.buildDirectory.dir('mixins')
+		def switches = project.switches
+		def level = "JAVA_${java_version}"
+		def configs = parts.collectEntries { part ->
+			def base = rootProject.file("parts/$part/java/framelift/mixin")
+			[part, base.exists() ? fileTree(base).files.collect { base.toPath().relativize(it.toPath()).toString().replace('\\', '.').replace('/', '.') - '.java' }.sort() : []]
+		}.findAll { it.value }
+		inputs.property 'configs', configs
+		inputs.property 'switches', switches
+		outputs.dir out
+		doLast {
+			def dir = out.get().asFile
+			dir.deleteDir()
+			dir.mkdirs()
+			new File(dir, 'framelift.switches').text = switches
+			configs.each { part, classes ->
+				def optional = part.startsWith('terrain')
+				new File(dir, "framelift.${part}.mixins.json").text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson([
+					required: !optional, package: 'framelift.mixin', compatibilityLevel: level, client: classes, injectors: [defaultRequire: optional ? 0 : 1]]))
+			}
+		}
+		ext.names = configs.keySet().collect { "framelift.${it}.mixins.json".toString() }
+	}
+	processResources {
+		dependsOn mixins
+		def values = [version: project.version, minecraft: minecraft_range, java: java_version,
+			mixins: groovy.json.JsonOutput.toJson(mixins.get().names),
+			page: parts.any { it.startsWith('sodium-page') } ? ',\n\t\t"sodium:config_api_user": ["framelift.SodiumPage"]' : '']
+		inputs.properties values
+		filesMatching('fabric.mod.json') { expand values }
+	}
+	tasks.withType(JavaCompile).configureEach { options.release = java_version.toInteger(); options.encoding = 'UTF-8' }
+	java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }
+}
