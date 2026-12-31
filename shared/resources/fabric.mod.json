@@ -1,26 +1,29 @@
 {
 	"schemaVersion": 1,
-	"id": "framelift",
+	"id": "swiftframe",
 	"version": "${version}",
-	"name": "Framelift",
-	"description": "More FPS with the same picture. Takes needless CPU work off the render thread and changes nothing but rendering.",
+	"name": "SwiftFrame",
+	"description": "More FPS, motion blur, and smooth aim when your FPS are below your monitor's refresh rate. Changes nothing but rendering.",
 	"authors": ["wxund"],
 	"contact": {
-		"homepage": "https://github.com/wxundup/framelift",
-		"sources": "https://github.com/wxundup/framelift",
-		"issues": "https://github.com/wxundup/framelift/issues"
+		"homepage": "https://github.com/wxundup/swiftframe",
+		"sources": "https://github.com/wxundup/swiftframe",
+		"issues": "https://github.com/wxundup/swiftframe/issues"
 	},
 	"license": "MIT",
-	"icon": "assets/framelift/icon.png",
+	"icon": "assets/swiftframe/icon.png",
 	"environment": "client",
 	"entrypoints": {
-		"client": ["framelift.Framelift"]${page}
+		"client": ["swiftframe.SwiftFrame"${client}]${page}${menu}
 	},
 	"mixins": ${mixins},
 	"depends": {
 		"fabricloader": ">=0.16.0",
 		"minecraft": "${minecraft}",
 		"java": ">=${java}"
+	},
+	"breaks": {
+		"framelift": "*"
 	},
 	"suggests": {
 		"sodium": "*"

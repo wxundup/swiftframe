@@ -1,4 +1,4 @@
-"""Starts a real Minecraft release with Fabric, the measuring build of Framelift and other mods, and measures it.
+"""Starts a real Minecraft release with Fabric, the measuring build of SwiftFrame and other mods, and measures it.
 Build that jar first with: gradlew build -Pmeasuring
 
     python tools/launch.py 1.21.11 --mods sodium.jar           short check: off and on in turn, then a pixel comparison
@@ -14,8 +14,9 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 GAMES = ROOT / "run" / "games"
 ASSETS = pathlib.Path.home() / ".gradle/caches/fabric-loom/assets"
 ZULU = pathlib.Path("C:/Program Files/Zulu")
-JARS = {"1.21.6": "1.21.8", "1.21.7": "1.21.8", "1.21.8": "1.21.8", "1.21.9": "1.21.10", "1.21.10": "1.21.10", "1.21.11": "1.21.11",
-        "26.1": "26.1", "26.1.1": "26.1", "26.1.2": "26.1"}
+JARS = {"1.21": "1.21.1", "1.21.1": "1.21.1", "1.21.2": "1.21.4", "1.21.3": "1.21.4", "1.21.4": "1.21.4", "1.21.5": "1.21.5",
+        "1.21.6": "1.21.8", "1.21.7": "1.21.8", "1.21.8": "1.21.8", "1.21.9": "1.21.10", "1.21.10": "1.21.10", "1.21.11": "1.21.11",
+        "26.1": "26.1", "26.1.1": "26.1", "26.1.2": "26.1", "26.2": "26.2", "26.3": "26.3", "26.4": "26.4", "26.4.1": "26.4"}
 
 
 def get(url):
@@ -64,14 +65,14 @@ def install(version, loader):
         path = GAMES / "libraries" / a["path"]
         jobs.append((a["url"], path)); paths.append(path)
     index = info["assetIndex"]
-    objects = json.loads(fetch(index["url"], ASSETS / "indexes" / f"{index['id']}-framelift.json").read_text("utf8"))["objects"]
+    objects = json.loads(fetch(index["url"], ASSETS / "indexes" / f"{index['id']}-swiftframe.json").read_text("utf8"))["objects"]
     # Sounds are not needed to check a picture.
     jobs += [(f"https://resources.download.minecraft.net/{o['hash'][:2]}/{o['hash']}", ASSETS / "objects" / o["hash"][:2] / o["hash"])
              for n, o in objects.items() if not n.endswith(".ogg")]
     todo = [j for j in dict(jobs and [(p, u) for u, p in jobs]).items() if not j[0].exists()]
     with concurrent.futures.ThreadPoolExecutor(24) as pool:
         list(pool.map(lambda j: fetch(j[1], j[0]), todo))
-    return info, fabric["mainClass"], paths, f"{index['id']}-framelift"
+    return info, fabric["mainClass"], paths, f"{index['id']}-swiftframe"
 
 
 def world(version, info):
@@ -134,7 +135,7 @@ def main():
     mods = game / "mods"
     shutil.rmtree(mods, ignore_errors=True); mods.mkdir(parents=True)
     if not o.without:
-        built = sorted((ROOT / "versions" / JARS[o.version] / "build/libs").glob("framelift-measuring-*.jar"))
+        built = sorted((ROOT / "versions" / JARS[o.version] / "build/libs").glob("swiftframe-measuring-*.jar"))
         shutil.copy(next(j for j in built if "sources" not in j.name), mods)
     for m in o.mods:
         shutil.copy(m, mods)
@@ -143,7 +144,7 @@ def main():
         for folder in ("mods", "config", "resourcepacks"):
             if (o.pack / folder).is_dir():
                 shutil.copytree(o.pack / folder, game / folder, dirs_exist_ok=True)
-    save = game / "saves" / "framelift"
+    save = game / "saves" / "swiftframe"
     shutil.rmtree(save, ignore_errors=True); shutil.copytree(save_from, save)
     with zipfile.ZipFile(GAMES / f"{o.version}.jar") as z:
         data = json.loads(z.read("version.json"))["world_version"]
@@ -151,23 +152,23 @@ def main():
             "tutorialStep": "none", "skipMultiplayerWarning": "true", "guiScale": "3", "joinedFirstServer": "true", "inactivityFpsLimit": '"minimized"', "soundCategory_master": "0.0"}
     opts.update(x.split("=", 1) for x in o.option)
     (game / "options.txt").write_text("".join(f"{k}:{v}\n" for k, v in opts.items()))
-    report = game / "framelift-smoke.txt"
+    report = game / "swiftframe-smoke.txt"
     if o.bench:
         o.smoke = 0
-        o.prop.append(f"framelift.bench={o.bench}")
+        o.prop.append(f"swiftframe.bench={o.bench}")
         if o.pos:
-            o.prop.append(f"framelift.pos={o.pos}")
+            o.prop.append(f"swiftframe.pos={o.pos}")
         o.pos = ""
-        shutil.rmtree(game / "framelift-bench", ignore_errors=True)
+        shutil.rmtree(game / "swiftframe-bench", ignore_errors=True)
     report.unlink(missing_ok=True)
     java = info["javaVersion"]["majorVersion"]
     w, h = o.size.split("x")
-    props = [f"-D{p}" for p in o.prop] + ([f"-Dframelift.smoke={o.smoke}"] if o.smoke else [])
+    props = [f"-D{p}" for p in o.prop] + ([f"-Dswiftframe.smoke={o.smoke}"] if o.smoke else [])
     natives = [f"-Djava.library.path={game / 'natives'}", f"-Dorg.lwjgl.system.SharedLibraryExtractPath={game / 'natives'}"]
     command = [str(ZULU / f"zulu-{java}" / "bin/java.exe"), "-Xmx4G", *o.jvm, *(["--enable-native-access=ALL-UNNAMED", "--sun-misc-unsafe-memory-access=allow"] if java > 21 else []),
                *natives, *props, f"-Dfabric.gameJarPath={GAMES / (o.version + '.jar')}", "-cp", ";".join(map(str, [*paths, GAMES / f"{o.version}.jar"])), main_class,
                "--username", "Bench", "--uuid", "0" * 32, "--accessToken", "0", "--version", o.version, "--gameDir", str(game), "--assetsDir", str(ASSETS), "--assetIndex", index,
-               "--width", w, "--height", h, *([] if o.bench else ["--quickPlaySingleplayer", "framelift"])]
+               "--width", w, "--height", h, *([] if o.bench else ["--quickPlaySingleplayer", "swiftframe"])]
     log = game / "console.log"
     with open(log, "wb") as out:
         process = subprocess.Popen(command, cwd=game, stdout=out, stderr=subprocess.STDOUT)
@@ -182,12 +183,12 @@ def main():
             process.kill()
             code = "timeout"
     if o.bench:
-        report = next(iter(sorted((game / "framelift-bench").glob("*.txt"))), report)
+        report = next(iter(sorted((game / "swiftframe-bench").glob("*.txt"))), report)
     text = log.read_text("utf8", "replace").splitlines()
-    print(f"=== {o.version} exit {code if code == 'timeout' else hex(code)}{' without Framelift' if o.without else ''}")
+    print(f"=== {o.version} exit {code if code == 'timeout' else hex(code)}{' without SwiftFrame' if o.without else ''}")
     print(report.read_text("utf8") if report.exists() else "no report\n" + "\n".join(text[-8:]))
     for line in text:
-        if any(w in line for w in ("Using graphics backend", "Fast frame", "Presenting ", "Mixin apply", "InjectionError", "framelift.")) and "\tat " not in line:
+        if any(w in line for w in ("Using graphics backend", "Fast frame", "Presenting ", "Mixin apply", "InjectionError", "swiftframe.")) and "\tat " not in line:
             print("  log:", line[:260])
 
 
